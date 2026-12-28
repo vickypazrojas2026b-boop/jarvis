@@ -297,7 +297,7 @@ async function responder(frase){
   if (/(para|pausa|apaga|frena|corta)(r)? (la )?(musica|cancion)/.test(f)) { pararMusica(); return hablar('Música detenida.'); }
   if (/(pone|tira|toca)(me)? (la |mi )?(musica|cancion)|should i stay/.test(f)) { tocarCancion(); return; }
   // --- visión ---
-  if (/(que ves|que estas viendo|que tengo|como me veo|mira esto|mirame|describ|que es esto|cuantos dedos|de que color)/.test(f)) {
+  if (/(que estas viendo|como me veo|mira esto|mirame|describ|cuantos dedos|camara)/.test(f) || (!charlaActiva() && /(que ves|que tengo|que es esto|de que color)/.test(f))) {
     mostrarTab('vision'); return preguntarVision(frase); }
   // --- pestañas por voz ---
   if ((m = f.match(/(?:mostra(?:me)?|abri la pestana|anda a|ir a)\s+(?:la |el |los |las )?(inicio|tareas|notas|pronostico|dolar|accesos|sistema|comandos|vision|ajustes|camara)/))) {
@@ -360,7 +360,8 @@ async function responder(frase){
     const clave = Object.keys(sitios).find(k=>m[1].includes(k));
     if (clave){ hablar('Abriendo '+clave); return abrir(sitios[clave]); }
     hablar('Buscando '+m[1]); return abrir('https://www.google.com/search?q='+encodeURIComponent(m[1])); }
-  if ((m = f.match(/(?:que es|quien es|quien fue|contame sobre)\s+(.+)/))) return wikipedia(m[1]);
+  if (/(nueva conversacion|olvida (todo|la charla|la conversacion)|borra la conversacion|empecemos de nuevo)/.test(f)) { olvidarCharla(); return hablar('Listo, empezamos de cero.'); }
+  if (!charlaActiva() && (m = f.match(/(?:que es|quien es|quien fue|contame sobre)\s+(.+)/)) && !/^(eso|esto|esa|ese|lo|la|el|algo)\b/.test(m[1])) return wikipedia(m[1]);
   if ((m = f.match(/^busca(?:r)?\s+(.+)/))) { hablar('Buscando '+m[1]); return abrir('https://www.google.com/search?q='+encodeURIComponent(m[1])); }
   if (/chiste/.test(f)) return hablar(chistes[Math.floor(Math.random()*chistes.length)]);
   if (/gracias/.test(f)) return hablar('Para eso estoy.');
@@ -477,8 +478,9 @@ async function llamarGemini(partes, extra){
   for (const modelo of orden){
     let r = null;
     for (let intento=0; intento<2 && !r; intento++){
-      const cuerpo = {contents:[{parts:partes}], generationConfig:{maxOutputTokens: extra.largo?900:300}};
+      const cuerpo = {contents:(extra.historial||[]).concat([{role:'user',parts:partes}]), generationConfig:{maxOutputTokens: extra.largo?900:300}};
       if (!localStorage['sinPensar_'+modelo]) cuerpo.generationConfig.thinkingConfig = {thinkingBudget:0}; // responde más rápido
+      if (extra.sistema) cuerpo.systemInstruction = {parts:[{text:extra.sistema}]};
       if (extra.buscar) cuerpo.tools = [{google_search:{}}];
       try{ r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
           method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.clave},
@@ -499,13 +501,27 @@ async function llamarGemini(partes, extra){
   }
   return {error: ultimo ? ultimo.message : 'desconocido', tipo:'saturado'};
 }
+/* Memoria de la charla: JARVIS recuerda lo último que hablaron (se borra tras 15 min sin hablar) */
+let historial = [], ultimaCharla = 0;
+try{ const h = JSON.parse(sessionStorage.historial||'null'); if (h && Date.now()-h.t < 15*60000){ historial = h.h; ultimaCharla = h.t; } }catch(e){}
+function charlaActiva(){ return historial.length>0 && Date.now()-ultimaCharla < 3*60000; }
+function olvidarCharla(){ historial = []; ultimaCharla = 0; sessionStorage.removeItem('historial'); }
 async function gemini(texto, imagenBase64, extra){
-  const partes = [{text: PERSONALIDAD + '\n\nPedido: ' + texto}];
+  extra = Object.assign({}, extra||{});
+  if (Date.now()-ultimaCharla > 15*60000) historial = [];
+  const partes = [{text: texto}];
   if (imagenBase64) partes.push({inline_data:{mime_type:'image/jpeg', data:imagenBase64}});
+  extra.historial = historial.slice(-20);
+  extra.sistema = PERSONALIDAD + ' Esto es una conversación continua: acordate de lo que ya hablaron y seguí el hilo (por ejemplo, si están jugando a algo, seguí con el juego).';
   estado.textContent = 'Pensando...';
   const r = await llamarGemini(partes, extra);
   estado.textContent = 'Escuchando... decí "Jarvis" y tu pedido';
-  if (r.texto) return r.texto;
+  if (r.texto){
+    historial.push({role:'user',parts:[{text:texto}]}, {role:'model',parts:[{text:r.texto}]});
+    historial = historial.slice(-20); ultimaCharla = Date.now();
+    try{ sessionStorage.historial = JSON.stringify({h:historial, t:ultimaCharla}); }catch(e){}
+    return r.texto;
+  }
   log('Cerebro: '+r.error,'jv');
   if (r.tipo==='saturado') return 'Los servidores de Google están saturados en este momento. Probá de nuevo en un ratito.';
   if (r.tipo==='clave') return 'Mi clave no funciona. Revisala en Ajustes.';
