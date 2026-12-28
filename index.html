@@ -101,6 +101,7 @@
   <p id="visionTxt" style="color:#fff"></p></div>
 <div class="panel vista" id="v-ajustes"><h2>Ajustes</h2>
   <label>Voz de JARVIS</label><select id="selVoz"></select>
+  <p id="avisoVoz" style="display:none;font-size:12px;opacity:.85">Tu celu no tiene ninguna voz de hombre en español todavía. En iPhone: Ajustes → Accesibilidad → Contenido leído → Voces → Español → descargá “Diego (mejorada)” o “Jorge (mejorada)”. Después cerrá y abrí JARVIS y elegila acá.</p>
   <label>Tono de voz (más a la izquierda = más grave): <span id="tonoVal"></span></label><input type="range" id="rTono" min="0" max="1" step="0.05">
   <label>Velocidad: <span id="velVal"></span></label><input type="range" id="rVel" min="0.6" max="1.3" step="0.05">
   <div class="fila"><button class="btn" onclick="hablar('Hola Victoria. Así suena mi voz ahora.')">Probar voz</button></div>
@@ -184,10 +185,22 @@ cargarClima().then(pintarPronostico); setInterval(()=>cargarClima().then(pintarP
 
 /* ========= VOZ ========= */
 let vozElegida = null;
+const VOCES_HOMBRE=/diego|jorge|juan|carlos|pablo|enrique|raul|alvaro|tomas|eddy|reed|rocko|grandpa|abuelo|male|hombre/i;
+const VOCES_MUJER=/monica|m\u00f3nica|paulina|marisol|angelica|isabela|francisca|soledad|sandy|shelley|flo|grandma|abuela|female|mujer|helena|laura|elvira|dalia/i;
+function puntajeVoz(x){ let p=0; const n=x.name.toLowerCase();
+  if (VOCES_HOMBRE.test(n)) p+=100; if (VOCES_MUJER.test(n)) p-=100;
+  if (/diego/.test(n)) p+=30; else if (/jorge|juan|carlos/.test(n)) p+=20;   // Diego = Argentina
+  if (/premium|mejorada|enhanced|calidad/.test(n)) p+=15;
+  if (x.lang==='es-AR') p+=10; else if (/es-(MX|US|419|CO)/.test(x.lang)) p+=5;
+  return p; }
 function elegirVoz(){ const todas = speechSynthesis.getVoices(), v = todas.filter(x=>x.lang.startsWith('es'));
-  vozElegida = v.find(x=>x.name===localStorage.voz) ||
-    v.find(x=>/jorge|diego|pablo|enrique|carlos|juan|raul|alvaro|tomas|male|hombre/i.test(x.name)) || v[0] || null;
-  if (window.selVoz){ selVoz.innerHTML = v.map(x=>`<option ${x===vozElegida?'selected':''}>${x.name}</option>`).join(''); } }
+  v.sort((a,b)=>puntajeVoz(b)-puntajeVoz(a));
+  const hayHombre = v.some(x=>puntajeVoz(x)>0);
+  const guardada = v.find(x=>x.name===localStorage.voz);
+  vozElegida = (guardada && (puntajeVoz(guardada)>0 || !hayHombre || localStorage.vozManual==='1') ? guardada : null) || v[0] || null;
+  if (window.selVoz){ selVoz.innerHTML = v.map(x=>`<option ${x===vozElegida?'selected':''}>${x.name}</option>`).join(''); }
+  const av=document.getElementById('avisoVoz');
+  if (av) av.style.display = hayHombre ? 'none' : 'block'; }
 speechSynthesis.onvoiceschanged = elegirVoz; elegirVoz();
 
 function log(texto, clase){ const p=document.createElement('p'); p.className=clase;
@@ -390,7 +403,7 @@ function pintarAjustes(){ tonoVal.textContent=rTono.value; velVal.textContent=rV
 rTono.oninput = ()=>{ localStorage.tono=rTono.value; pintarAjustes(); };
 rVel.oninput  = ()=>{ localStorage.vel=rVel.value; pintarAjustes(); };
 rApl.oninput  = ()=>{ localStorage.apl=rApl.value; pintarAjustes(); };
-selVoz.onchange = ()=>{ localStorage.voz = selVoz.value; elegirVoz(); hablar('Voz cambiada.'); };
+selVoz.onchange = ()=>{ localStorage.voz = selVoz.value; localStorage.vozManual='1'; elegirVoz(); hablar('Voz cambiada.'); };
 pintarAjustes(); elegirVoz();
 
 /* ========= CEREBRO (Gemini) ========= */
