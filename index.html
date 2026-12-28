@@ -116,6 +116,8 @@
 <button id="boton" title="Activar JARVIS"></button>
 <div id="centro"><div id="titulo">J.A.R.V.I.S.</div><div id="estado">Tocá el núcleo para iniciar</div></div>
 <div id="respuesta"></div>
+<a id="btnAbrir" target="_blank" rel="noopener" onclick="this.style.display='none'" style="display:none;margin:10px auto;max-width:420px;padding:16px;border-radius:14px;background:#00d4ff;color:#001018;font-weight:700;font-size:18px;text-align:center;text-decoration:none;position:relative;z-index:50"></a>
+<button id="btnSilencio" onclick="alternarSilencio()" style="position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;width:54px;height:54px;border-radius:50%;border:1px solid #00d4ff;background:rgba(0,20,40,.85);color:#fff;font-size:24px">🔊</button>
 <div id="escribir"><input id="inChat" placeholder="O escribile a JARVIS acá..."><button onclick="enviarChat()">➤</button></div>
 
 <div class="panel" id="reloj"><h3>Hora local</h3><div class="hora" id="hora">--:--</div><div id="fecha"></div></div>
@@ -206,13 +208,32 @@ speechSynthesis.onvoiceschanged = elegirVoz; elegirVoz();
 function log(texto, clase){ const p=document.createElement('p'); p.className=clase;
   p.textContent=(clase==='yo'?'> ':'JARVIS: ')+texto; registro.appendChild(p); registro.scrollTop=registro.scrollHeight; }
 
+let pausaOido=false, reintentoVoz=null;
+function silenciado(){ return localStorage.silencio==='1'; }
+function pintarSilencio(){ const b=document.getElementById('btnSilencio'); if(b){ b.textContent = silenciado()?'🔇':'🔊'; b.title = silenciado()?'JARVIS solo escribe (tocá para que hable)':'JARVIS habla en voz alta (tocá para silenciar)'; } }
+function alternarSilencio(){ localStorage.silencio = silenciado()?'0':'1'; pintarSilencio(); if(silenciado()) { speechSynthesis.cancel(); terminoVoz(); } else hablar('Voz activada.'); }
+function terminoVoz(){ hablando=false; clearTimeout(reintentoVoz);
+  if (pausaOido){ pausaOido=false; if (activo && oido) setTimeout(()=>{ try{ oido.start(); }catch(e){} }, 350); } }
 function hablar(texto){
   respuesta.textContent = texto; log(texto,'jv');
+  if (silenciado()) return;
+  const ocupado = speechSynthesis.speaking || speechSynthesis.pending;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(texto);
-  u.lang='es-AR'; u.rate=+(localStorage.vel||0.92); u.pitch=+(localStorage.tono||0.3); if (vozElegida) u.voice=vozElegida;
-  u.onstart=()=>hablando=true; u.onend=()=>hablando=false;
-  speechSynthesis.speak(u);
+  // En iPhone el micrófono abierto tapa la voz: lo pauso mientras JARVIS habla
+  if (activo && oido){ pausaOido=true; try{ oido.abort(); }catch(e){} }
+  hablando=true;
+  const decir = (intento)=>{
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = vozElegida ? vozElegida.lang : 'es-AR'; u.rate=+(localStorage.vel||0.92); u.pitch=+(localStorage.tono||0.3); if (vozElegida) u.voice=vozElegida;
+    let empezo=false;
+    u.onstart=()=>{ empezo=true; hablando=true; };
+    u.onend=terminoVoz; u.onerror=terminoVoz;
+    speechSynthesis.resume(); speechSynthesis.speak(u);
+    // Safari a veces se traga la frase: si no empezó, la repito una vez
+    clearTimeout(reintentoVoz);
+    reintentoVoz = setTimeout(()=>{ if(!empezo){ if(intento<1){ speechSynthesis.cancel(); decir(intento+1); } else terminoVoz(); } }, 1500);
+  };
+  if (ocupado) setTimeout(()=>decir(0), 120); else decir(0);   // Safari falla si hablo justo después de cancel()
 }
 
 /* ========= COMANDOS ========= */
@@ -223,9 +244,22 @@ const chistes = ['¿Qué le dice un bit al otro? Nos vemos en el bus.',
   'Intenté contar un chiste sobre UDP, pero no sé si te llegó.',
   'Mi creador me hizo con JavaScript. Por eso a veces soy un poco indefinido.'];
 
-function abrir(url){ const w = window.open(url,'_blank'); if(!w) hablar('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página.'); }
+const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+let timerAbrir=null;
+function mostrarBotonAbrir(url){ const b=document.getElementById('btnAbrir'); if(!b) return;
+  let nombre='el link'; try{ const h=new URL(url).hostname.replace(/^www\.|^m\./,''); nombre = /youtube/.test(h)?'YouTube':h; }catch(e){}
+  b.href=url; b.textContent='▶ Tocá acá para abrir '+nombre; b.style.display='block';
+  clearTimeout(timerAbrir); timerAbrir=setTimeout(()=>b.style.display='none', 30000); }
+function abrir(url){
+  // En iPhone, Safari no deja abrir otra app/pestaña si no tocaste la pantalla: muestro un botón grande
+  if (esIOS){ mostrarBotonAbrir(url); hablar('Listo, tocá el botón de la pantalla para abrirlo.'); return; }
+  const w = window.open(url,'_blank'); if(!w){ mostrarBotonAbrir(url); hablar('El navegador bloqueó la ventana. Tocá el botón de la pantalla para abrirlo.'); } }
 
 async function responder(frase){
+  { const g=(arguments[0]||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    if (/\b(silencio|silenciate|calla(te)?|mute|no hables)\b/.test(g)){ if(!silenciado()) alternarSilencio(); respuesta.textContent='Modo silencio: solo escribo.'; return; }
+    if (/\b(habla(me)?|volve a hablar|activa la voz|en voz alta)\b/.test(g) && silenciado()){ alternarSilencio(); return; } }
+
   const f = frase.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); // sin tildes
   let m;
   // --- alarmas ---
@@ -404,7 +438,7 @@ rTono.oninput = ()=>{ localStorage.tono=rTono.value; pintarAjustes(); };
 rVel.oninput  = ()=>{ localStorage.vel=rVel.value; pintarAjustes(); };
 rApl.oninput  = ()=>{ localStorage.apl=rApl.value; pintarAjustes(); };
 selVoz.onchange = ()=>{ localStorage.voz = selVoz.value; localStorage.vozManual='1'; elegirVoz(); hablar('Voz cambiada.'); };
-pintarAjustes(); elegirVoz();
+pintarAjustes(); elegirVoz(); pintarSilencio();
 
 /* ========= CEREBRO (Gemini) ========= */
 const MODELO = 'gemini-3.8-flash';
@@ -567,8 +601,8 @@ function crearOido(){
     if (e.error==='not-allowed' || e.error==='service-not-allowed'){ activo=false; diag('Oído','bloqueado: permití el micrófono'); estado.textContent='Chrome no me deja escuchar. Tocá el candado de la barra y permití el micrófono.'; }
     else if (e.error==='network') diag('Oído','sin internet (el reconocimiento usa los servidores de Google)');
     else if (e.error!=='no-speech' && e.error!=='aborted') diag('Oído','error: '+e.error); };
-  r.onend = () => { if (activo) setTimeout(()=>{ try{ r.start(); }catch(e){} }, ultimoErrorOido==='network'?2000:300);
-    else diag('Oído','apagado'); };
+  r.onend = () => { if (activo && !pausaOido) setTimeout(()=>{ try{ r.start(); }catch(e){} }, ultimoErrorOido==='network'?2000:300);
+    else if (!activo) diag('Oído','apagado'); };
   return r;
 }
 function iniciar(saludar){
