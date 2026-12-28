@@ -146,7 +146,8 @@
   <div class="fila"><input id="inVision" placeholder="Preguntale algo sobre lo que ve..." style="flex:1">
   <button class="btn" onclick="preguntarVision(inVision.value)">Preguntar</button></div>
   <p id="visionTxt" style="color:#fff"></p></div>
-<div class="panel vista" id="v-ajustes"><h2>Ajustes</h2>
+<div class="panel vista" id="v-ajustes"><h2>Ajustes <small style="font-size:10px;opacity:.6">versión 14</small></h2>
+  <p id="vocesHay" style="font-size:12px;opacity:.85"></p>
   <label>Voz de JARVIS</label><select id="selVoz"></select>
   <p id="avisoVoz" style="display:none;font-size:12px;opacity:.85">Tu celu no tiene ninguna voz de hombre en español todavía. En iPhone: Ajustes → Accesibilidad → Contenido leído → Voces → Español → descargá “Diego (mejorada)” o “Jorge (mejorada)”. Después cerrá y abrí JARVIS y elegila acá.</p>
   <label>Tono de voz (más a la izquierda = más grave): <span id="tonoVal"></span></label><input type="range" id="rTono" min="0" max="1" step="0.05">
@@ -781,6 +782,18 @@ function pegarRespaldo(){ const t = prompt('Pegá acá el respaldo de JARVIS:');
   try{ const d = JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/^JARVIS:/,'')))));
     ['tareas','notas','alarmas'].forEach(k=>{ if(d[k]) localStorage[k]=d[k]; }); pintarTareas(); pintarNotas(); pintarAlarmas(); respaldar(); hablar('Listo, recuperé tu respaldo.');
   }catch(e){ hablar('Ese texto no parece un respaldo de JARVIS.'); } }
+
+/* ========= SE ACTUALIZA SOLO ========= */
+const VERSION_JARVIS = '14';
+(async function buscarActualizacion(){
+  try{ const r = await fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}); const t = await r.text();
+    const m = t.match(/VERSION_JARVIS = '(\d+)'/);
+    if (m && m[1] !== VERSION_JARVIS && sessionStorage.recargado !== m[1]){ sessionStorage.recargado = m[1]; await respaldar(); location.replace(location.pathname + '?v=' + m[1]); }
+  }catch(e){} })();
+function pintarVoces(){ const el=document.getElementById('vocesHay'); if(!el) return;
+  const v = speechSynthesis.getVoices().filter(x=>x.lang.startsWith('es')).map(x=>x.name.replace(/\s*\(.*\)/,''));
+  el.textContent = 'Voces en español que ve JARVIS: ' + ([...new Set(v)].join(', ') || 'ninguna todavía'); }
+speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pintarVoces); setTimeout(pintarVoces, 1500);
 /* ========= DIAGNÓSTICO ========= */
 const diagEstado = { Navegador:'?', Micrófono:'sin encender', Oído:'apagado', Cerebro: localStorage.clave?'sin probar':'sin clave' };
 function diag(k,v){ diagEstado[k]=v; window.diag && (document.getElementById('diag').innerHTML =
