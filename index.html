@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<meta name="theme-color" content="#000814">
+
+<title>J.A.R.V.I.S.</title>
+<style>
+  :root { --c:#00e5ff; --c2:#0affef; --bg:#020611; }
+  * { box-sizing:border-box; }
+  body { margin:0; height:100vh; overflow:hidden; background:radial-gradient(circle at center,#06203a 0%,var(--bg) 70%);
+         color:var(--c); font-family:"Orbitron","Segoe UI",system-ui,sans-serif; letter-spacing:1px; }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,229,255,.04) 0 1px,transparent 1px 3px); }
+  #hud { position:absolute; inset:0; width:100%; height:100%; }
+  .panel { position:absolute; border:1px solid rgba(0,229,255,.4); background:rgba(0,30,50,.35);
+           padding:12px 16px; backdrop-filter:blur(2px); clip-path:polygon(0 0,92% 0,100% 18%,100% 100%,8% 100%,0 82%); }
+  .panel h3 { margin:0 0 8px; font-size:11px; opacity:.7; text-transform:uppercase; }
+  #reloj { top:20px; left:20px; }
+  #reloj .hora { font-size:34px; color:#fff; text-shadow:0 0 12px var(--c); }
+  #sistema { top:20px; right:20px; width:220px; font-size:12px; }
+  .barra { height:4px; background:rgba(0,229,255,.15); margin:4px 0 8px; }
+  .barra div { height:100%; background:var(--c); box-shadow:0 0 6px var(--c); transition:width 1s; }
+  #registro { bottom:20px; left:20px; width:min(420px,90vw); height:200px; overflow-y:auto; font-size:13px; }
+  #registro p { margin:4px 0; } .yo { color:#9fb; } .jv { color:#fff; }
+  #clima { bottom:20px; right:20px; width:220px; font-size:13px; }
+  #centro { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); text-align:center; pointer-events:none; }
+  #titulo { font-size:22px; color:#fff; text-shadow:0 0 15px var(--c); }
+  #estado { margin-top:6px; font-size:12px; opacity:.8; }
+  #boton { position:absolute; left:50%; top:50%; width:220px; height:220px; transform:translate(-50%,-50%);
+           border-radius:50%; cursor:pointer; background:transparent; border:none; }
+  #respuesta { position:absolute; left:50%; bottom:25%; transform:translateX(-50%); width:min(600px,90vw);
+               text-align:center; color:#fff; font-size:16px; text-shadow:0 0 8px var(--c); }
+
+  #tabs { position:absolute; top:20px; left:50%; transform:translateX(-50%); display:flex; gap:6px; z-index:5; flex-wrap:wrap; justify-content:center; max-width:60vw; }
+  #tabs button { background:rgba(0,30,50,.6); color:var(--c); border:1px solid rgba(0,229,255,.4); padding:7px 12px;
+                 font:inherit; font-size:11px; letter-spacing:1px; cursor:pointer; text-transform:uppercase; }
+  #tabs button.on, #tabs button:hover { background:rgba(0,229,255,.25); color:#fff; box-shadow:0 0 10px var(--c); }
+  .vista { display:none; position:absolute; left:50%; top:52%; transform:translate(-50%,-50%); width:min(560px,92vw);
+           max-height:62vh; overflow-y:auto; z-index:4; padding:20px; font-size:14px; }
+  .vista.on { display:block; }
+  .vista h2 { margin:0 0 12px; font-size:16px; color:#fff; text-shadow:0 0 10px var(--c); }
+  .vista input { width:70%; background:transparent; border:1px solid rgba(0,229,255,.5); color:#fff; padding:8px; font:inherit; }
+  .vista .btn { background:rgba(0,229,255,.2); border:1px solid var(--c); color:#fff; padding:8px 12px; cursor:pointer; font:inherit; }
+  .item { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid rgba(0,229,255,.15); }
+  .item.hecha span { text-decoration:line-through; opacity:.5; }
+  .item b { cursor:pointer; color:#f88; padding:0 6px; }
+  .grilla { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; }
+  .tarjeta { border:1px solid rgba(0,229,255,.35); padding:10px; text-align:center; background:rgba(0,229,255,.05); }
+  .tarjeta .grande { font-size:22px; color:#fff; }
+  body.otra #hud { opacity:.25; } body.otra #centro, body.otra #boton { display:none; }
+  #encender { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
+               background:rgba(2,6,17,.85); color:#fff; font-size:20px; cursor:pointer; text-align:center; }
+  #encender small { color:var(--c); margin-top:10px; font-size:13px; }
+  #musica { position:absolute; right:20px; bottom:150px; width:240px; height:135px; z-index:3; display:none; border:1px solid var(--c); }
+  #musica.on { display:block; }
+  #camara { width:100%; border:1px solid var(--c); background:#000; min-height:200px; transform:scaleX(-1); }
+  .fila { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .vista select, .vista input[type=range] { background:#021; color:#fff; border:1px solid var(--c); padding:6px; font:inherit; width:100%; }
+  .vista label { display:block; margin-top:12px; font-size:12px; opacity:.8; }
+  #escribir { position:absolute; left:50%; bottom:calc(25% - 60px); transform:translateX(-50%); width:min(460px,80vw); display:flex; gap:6px; z-index:6; }
+  #escribir input { flex:1; background:rgba(0,30,50,.6); border:1px solid var(--c); color:#fff; padding:9px; font:inherit; }
+  #escribir button { background:rgba(0,229,255,.2); border:1px solid var(--c); color:#fff; padding:0 14px; cursor:pointer; }
+  body.otra #escribir { display:none; }
+  #diag div { margin:2px 0; }
+  @media (max-width:700px){ #sistema,#clima{display:none;} #registro{height:120px;} }
+</style>
+</head>
+<body>
+<div id="encender">⚡ Tocá para encender los sistemas<small>Después, aplaudí dos veces para despertar a JARVIS</small></div>
+<div id="musica"><div id="ytPlayer"></div></div>
+<canvas id="hud"></canvas>
+<nav id="tabs">
+  <button data-t="inicio" class="on">Inicio</button><button data-t="tareas">Tareas</button>
+  <button data-t="notas">Notas</button><button data-t="clima7">Pronóstico</button>
+  <button data-t="dolar">Dólar</button><button data-t="accesos">Accesos</button>
+  <button data-t="vision">Visión</button><button data-t="sistema2">Sistema</button><button data-t="ajustes">Ajustes</button><button data-t="ayuda">Comandos</button>
+</nav>
+<div class="panel vista" id="v-tareas"><h2>Tareas</h2>
+  <input id="inTarea" placeholder="Nueva tarea..."> <button class="btn" onclick="agregarTarea(inTarea.value);inTarea.value=''">+</button>
+  <div id="listaTareas"></div>
+  <h3 style="margin-top:18px">Alarmas</h3><div id="listaAlarmas"></div></div>
+<div class="panel vista" id="v-notas"><h2>Notas</h2>
+  <input id="inNota" placeholder="Nueva nota..."> <button class="btn" onclick="agregarNota(inNota.value);inNota.value=''">+</button>
+  <div id="listaNotas"></div></div>
+<div class="panel vista" id="v-clima7"><h2>Pronóstico · Mendoza</h2><div class="grilla" id="grillaClima">Cargando...</div></div>
+<div class="panel vista" id="v-dolar"><h2>Dólar hoy</h2><div class="grilla" id="grillaDolar">Cargando...</div></div>
+<div class="panel vista" id="v-accesos"><h2>Accesos rápidos</h2><div class="grilla" id="grillaAccesos"></div></div>
+<div class="panel vista" id="v-sistema2"><h2>Sistema</h2><div class="grilla" id="grillaSistema"></div></div>
+<div class="panel vista" id="v-vision"><h2>Visión</h2>
+  <video id="camara" autoplay playsinline muted></video>
+  <div class="fila"><button class="btn" onclick="prenderCamara()">Encender cámara</button>
+  <button class="btn" onclick="preguntarVision('¿Qué ves?')">¿Qué ves?</button></div>
+  <div class="fila"><input id="inVision" placeholder="Preguntale algo sobre lo que ve..." style="flex:1">
+  <button class="btn" onclick="preguntarVision(inVision.value)">Preguntar</button></div>
+  <p id="visionTxt" style="color:#fff"></p></div>
+<div class="panel vista" id="v-ajustes"><h2>Ajustes</h2>
+  <label>Voz de JARVIS</label><select id="selVoz"></select>
+  <label>Tono de voz (más a la izquierda = más grave): <span id="tonoVal"></span></label><input type="range" id="rTono" min="0" max="1" step="0.05">
+  <label>Velocidad: <span id="velVal"></span></label><input type="range" id="rVel" min="0.6" max="1.3" step="0.05">
+  <div class="fila"><button class="btn" onclick="hablar('Hola Victoria. Así suena mi voz ahora.')">Probar voz</button></div>
+  <label>Sensibilidad al aplauso (más a la izquierda = más sensible): <span id="aplVal"></span></label><input type="range" id="rApl" min="0.15" max="0.9" step="0.05">
+  <div class="fila"><button class="btn" onclick="tocarCancion()">Probar canción</button><button class="btn" onclick="pararMusica()">Parar canción</button></div>
+  <label>Clave de Gemini (gratis en aistudio.google.com/apikey). Con esto JARVIS ve con la cámara y contesta cualquier pregunta.</label>
+  <input id="inClave" type="password" placeholder="Pegá tu clave acá" style="width:100%">
+  <div class="fila"><button class="btn" onclick="localStorage.clave=inClave.value.trim();probarCerebro().then(ok=>{ if(ok) hablar('Clave guardada. Mi cerebro está conectado.'); })">Guardar clave</button></div>
+</div>
+<div class="panel vista" id="v-ayuda"><h2>Qué le podés decir</h2><div id="listaAyuda"></div></div>
+
+<button id="boton" title="Activar JARVIS"></button>
+<div id="centro"><div id="titulo">J.A.R.V.I.S.</div><div id="estado">Tocá el núcleo para iniciar</div></div>
+<div id="respuesta"></div>
+<div id="escribir"><input id="inChat" placeholder="O escribile a JARVIS acá..."><button onclick="enviarChat()">➤</button></div>
+
+<div class="panel" id="reloj"><h3>Hora local</h3><div class="hora" id="hora">--:--</div><div id="fecha"></div></div>
+<div class="panel" id="sistema"><h3>Estado del sistema</h3>
+  Micrófono <div class="barra"><div id="bMic" style="width:0%"></div></div>
+  Núcleo <div class="barra"><div id="bCpu" style="width:40%"></div></div>
+  Memoria <div class="barra"><div id="bMem" style="width:60%"></div></div>
+  <div id="modo">MODO: EN ESPERA</div>
+  <div id="diag" style="margin-top:8px"></div>
+</div>
+<div class="panel" id="clima"><h3>Clima · Mendoza</h3><div id="climaTxt">Cargando...</div></div>
+<div class="panel" id="registro"><h3>Registro</h3></div>
+
+<script>
+/* ========= CONFIGURACIÓN ========= */
+const NOMBRE_USUARIA = 'Victoria';
+const PALABRA_CLAVE = 'jarvis';
+const LAT = -32.89, LON = -68.84; // Mendoza
+
+/* ========= HUD ANIMADO ========= */
+const cv = document.getElementById('hud'), cx = cv.getContext('2d');
+let nivelAudio = 0, activo = false, hablando = false;
+function ajustar(){ cv.width = innerWidth; cv.height = innerHeight; } ajustar(); onresize = ajustar;
+function anillo(r, ancho, ini, largo, color){ cx.beginPath(); cx.strokeStyle=color; cx.lineWidth=ancho;
+  cx.arc(cv.width/2, cv.height/2, r, ini, ini+largo); cx.stroke(); }
+function dibujar(t){
+  cx.clearRect(0,0,cv.width,cv.height);
+  const s = Math.min(cv.width,cv.height)/700, a = t/1000, pulso = 1 + nivelAudio*0.4 + (hablando?Math.sin(a*12)*0.05:0);
+  cx.shadowBlur = 15; cx.shadowColor = '#00e5ff';
+  // núcleo
+  const g = cx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,70*s*pulso);
+  g.addColorStop(0, activo?'rgba(180,255,255,.9)':'rgba(0,229,255,.4)'); g.addColorStop(1,'rgba(0,229,255,0)');
+  cx.fillStyle = g; cx.beginPath(); cx.arc(cv.width/2,cv.height/2,70*s*pulso,0,7); cx.fill();
+  // anillos giratorios
+  for (let i=0;i<6;i++) anillo(95*s, 6*s, a*1.5 + i*Math.PI/3, Math.PI/5, 'rgba(0,229,255,.9)');
+  anillo(120*s, 1.5*s, 0, 7, 'rgba(0,229,255,.4)');
+  for (let i=0;i<3;i++) anillo(145*s, 3*s, -a + i*2.1, 1.4, 'rgba(10,255,239,.7)');
+  for (let i=0;i<60;i++){ const ang=i*Math.PI/30 + a*0.2, r1=170*s, r2=(i%5?178:188)*s;
+    cx.beginPath(); cx.strokeStyle='rgba(0,229,255,.5)'; cx.lineWidth=1;
+    cx.moveTo(cv.width/2+Math.cos(ang)*r1, cv.height/2+Math.sin(ang)*r1);
+    cx.lineTo(cv.width/2+Math.cos(ang)*r2, cv.height/2+Math.sin(ang)*r2); cx.stroke(); }
+  anillo(210*s, 2*s, a*0.5, 4.5, 'rgba(0,229,255,.3)');
+  // ondas de audio alrededor
+  for (let i=0;i<90;i++){ const ang=i*Math.PI/45, h=(nivelAudio*60 + Math.random()*4*(activo?1:0))*s;
+    cx.beginPath(); cx.strokeStyle='rgba(0,229,255,.6)';
+    cx.moveTo(cv.width/2+Math.cos(ang)*230*s, cv.height/2+Math.sin(ang)*230*s);
+    cx.lineTo(cv.width/2+Math.cos(ang)*(230*s+h), cv.height/2+Math.sin(ang)*(230*s+h)); cx.stroke(); }
+  requestAnimationFrame(dibujar);
+}
+requestAnimationFrame(dibujar);
+setInterval(()=>{ bCpu.style.width=(30+Math.random()*50)+'%'; bMem.style.width=(50+Math.random()*30)+'%'; },1500);
+
+/* ========= RELOJ ========= */
+function tic(){ const d=new Date();
+  hora.textContent=d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  fecha.textContent=d.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
+setInterval(tic,1000); tic();
+
+/* ========= CLIMA (Open-Meteo, sin clave) ========= */
+let climaActual = null;
+async function cargarClima(){
+  try{ const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=auto&forecast_days=7`);
+    const d = await r.json(); climaActual = d;
+    climaTxt.innerHTML = `${Math.round(d.current.temperature_2m)}°C · Humedad ${d.current.relative_humidity_2m}%<br>Viento ${Math.round(d.current.wind_speed_10m)} km/h<br>Máx ${Math.round(d.daily.temperature_2m_max[0])}° · Mín ${Math.round(d.daily.temperature_2m_min[0])}°`;
+  }catch(e){ climaTxt.textContent='Reconectando...'; setTimeout(()=>cargarClima().then(pintarPronostico), 20000); } }
+cargarClima().then(pintarPronostico); setInterval(()=>cargarClima().then(pintarPronostico), 15*60*1000);
+
+/* ========= VOZ ========= */
+let vozElegida = null;
+function elegirVoz(){ const todas = speechSynthesis.getVoices(), v = todas.filter(x=>x.lang.startsWith('es'));
+  vozElegida = v.find(x=>x.name===localStorage.voz) ||
+    v.find(x=>/jorge|diego|pablo|enrique|carlos|juan|raul|alvaro|tomas|male|hombre/i.test(x.name)) || v[0] || null;
+  if (window.selVoz){ selVoz.innerHTML = v.map(x=>`<option ${x===vozElegida?'selected':''}>${x.name}</option>`).join(''); } }
+speechSynthesis.onvoiceschanged = elegirVoz; elegirVoz();
+
+function log(texto, clase){ const p=document.createElement('p'); p.className=clase;
+  p.textContent=(clase==='yo'?'> ':'JARVIS: ')+texto; registro.appendChild(p); registro.scrollTop=registro.scrollHeight; }
+
+function hablar(texto){
+  respuesta.textContent = texto; log(texto,'jv');
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang='es-AR'; u.rate=+(localStorage.vel||0.92); u.pitch=+(localStorage.tono||0.3); if (vozElegida) u.voice=vozElegida;
+  u.onstart=()=>hablando=true; u.onend=()=>hablando=false;
+  speechSynthesis.speak(u);
+}
+
+/* ========= COMANDOS ========= */
+const sitios = { youtube:'https://www.youtube.com', spotify:'https://open.spotify.com', google:'https://www.google.com',
+  instagram:'https://www.instagram.com', chatgpt:'https://chatgpt.com', maps:'https://maps.google.com', drive:'https://drive.google.com', twitch:'https://www.twitch.tv', pinterest:'https://www.pinterest.com', canva:'https://www.canva.com', whatsapp:'https://web.whatsapp.com', gmail:'https://mail.google.com',
+  netflix:'https://www.netflix.com', 'mercado libre':'https://www.mercadolibre.com.ar', tiktok:'https://www.tiktok.com' };
+const chistes = ['¿Qué le dice un bit al otro? Nos vemos en el bus.',
+  'Intenté contar un chiste sobre UDP, pero no sé si te llegó.',
+  'Mi creador me hizo con JavaScript. Por eso a veces soy un poco indefinido.'];
+
+function abrir(url){ const w = window.open(url,'_blank'); if(!w) hablar('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página.'); }
+
+async function responder(frase){
+  const f = frase.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); // sin tildes
+  let m;
+  // --- alarmas ---
+  if (/(apaga|para|frena|corta)(r)?( la)? alarma/.test(f) && alarmaSonando) { pararAlarma(); return hablar('Alarma apagada. Buen día.'); }
+  if (/(borra|cancela|saca)(r)?( las| la| mis)? alarmas?/.test(f)) { localStorage.alarmas='[]'; pintarAlarmas(); return hablar('Borré todas las alarmas.'); }
+  if (/(que|mis|cuales) alarmas/.test(f)) { const a = alarmas(); return hablar(a.length ? 'Tenés alarma a las '+a.map(x=>x.hora).join(', ') : 'No tenés alarmas.'); }
+  if (/(alarma|despertame|despertador)/.test(f) && !/\d+\s*(segundo|minuto)/.test(f)) {
+    const h = leerHora(f); if (!h) return hablar('¿A qué hora? Decime por ejemplo: alarma a las 7 y media.');
+    agregarAlarma(h); return hablar('Listo, alarma a las '+h+'. Dejá esta pestaña abierta y la compu prendida.'); }
+  // --- música ---
+  if (/(para|pausa|apaga|frena|corta)(r)? (la )?(musica|cancion)/.test(f)) { pararMusica(); return hablar('Música detenida.'); }
+  if (/(pone|tira|toca)(me)? (la |mi )?(musica|cancion)|should i stay/.test(f)) { tocarCancion(); return; }
+  // --- visión ---
+  if (/(que ves|que estas viendo|que tengo|como me veo|mira esto|mirame|describ|que es esto|cuantos dedos|de que color)/.test(f)) {
+    mostrarTab('vision'); return preguntarVision(frase); }
+  // --- pestañas por voz ---
+  if ((m = f.match(/(?:mostra(?:me)?|abri la pestana|anda a|ir a)\s+(?:la |el |los |las )?(inicio|tareas|notas|pronostico|dolar|accesos|sistema|comandos|vision|ajustes|camara)/))) {
+    const id = {inicio:'inicio',tareas:'tareas',notas:'notas',pronostico:'clima7',dolar:'dolar',accesos:'accesos',sistema:'sistema2',comandos:'ayuda',vision:'vision',camara:'vision',ajustes:'ajustes'}[m[1]];
+    mostrarTab(id); return hablar('Mostrando '+m[1]+'.'); }
+  if (/(que podes hacer|ayuda|comandos)/.test(f)) { mostrarTab('ayuda'); return hablar('Estas son las cosas que puedo hacer.'); }
+  // --- tareas ---
+  if ((m = f.match(/(?:agrega|agregar|nueva|anota)\s+(?:una\s+)?tarea\s+(?:de\s+|que\s+)?(.+)/))) { agregarTarea(m[1]); return hablar('Tarea agregada: '+m[1]); }
+  if (/(mis tareas|que tengo que hacer|tareas pendientes)/.test(f)) { mostrarTab('tareas');
+    const p = tareas().filter(t=>!t.hecha).map(t=>t.texto);
+    return hablar(p.length ? `Tenés ${p.length} pendiente${p.length>1?'s':''}: ${p.join('. ')}` : 'No tenés tareas pendientes. Bien ahí.'); }
+  if (/borra(r)? (las )?tareas/.test(f)) { localStorage.tareas='[]'; pintarTareas(); return hablar('Tareas borradas.'); }
+  // --- dólar ---
+  if (/dolar/.test(f)) { const d = await cargarDolar(); mostrarTab('dolar');
+    const b = d && d.find(x=>x.casa==='blue'), o = d && d.find(x=>x.casa==='oficial');
+    return hablar(b ? `El blue está a ${Math.round(b.venta)} pesos para la venta y el oficial a ${Math.round(o.venta)}.` : 'No pude consultar el dólar.'); }
+  // --- pronóstico ---
+  if (/(manana|pronostico|esta semana|va a llover)/.test(f) && climaActual) { mostrarTab('clima7'); const d = climaActual.daily;
+    return hablar(`Mañana en Mendoza: ${descClima(d.weather_code[1])}, máxima de ${Math.round(d.temperature_2m_max[1])} y mínima de ${Math.round(d.temperature_2m_min[1])}, con ${d.precipitation_probability_max[1]} por ciento de chance de lluvia.`); }
+  // --- batería ---
+  if (/bateria/.test(f)) { if (!navigator.getBattery) return hablar('Este navegador no me deja ver la batería.');
+    const b = await navigator.getBattery(); return hablar(`La batería está al ${Math.round(b.level*100)} por ciento${b.charging?', cargando':''}.`); }
+  // --- frases y extras ---
+  if (/(motivame|frase|animo)/.test(f)) return hablar(frases[Math.floor(Math.random()*frases.length)]);
+  if ((m = f.match(/(?:tira|tirar) (?:un )?dado/))) return hablar('Salió '+(1+Math.floor(Math.random()*6))+'.');
+  if (/(cara o cruz|moneda)/.test(f)) return hablar(Math.random()<.5?'Cara.':'Cruz.');
+  if ((m = f.match(/traduci(?:me)?\s+(.+?)\s+al\s+(ingles|portugues|frances|italiano)/))) {
+    const idioma = {ingles:'en',portugues:'pt',frances:'fr',italiano:'it'}[m[2]];
+    hablar('Abriendo el traductor.'); return abrir(`https://translate.google.com/?sl=es&tl=${idioma}&text=${encodeURIComponent(m[1])}`); }
+  if ((m = f.match(/(?:como llego a|llevame a|mapa de)\s+(.+)/))) { hablar('Abriendo el mapa a '+m[1]);
+    return abrir('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(m[1])); }
+  if (/^(hola|buenas|buen dia|buenas tardes|buenas noches)/.test(f)) return hablar(saludo());
+  if (/como estas|que tal/.test(f)) return hablar('Todos los sistemas funcionando al cien por ciento. ¿Y vos?');
+  if (/quien eres|quien sos|como te llamas/.test(f)) return hablar('Soy JARVIS, tu asistente personal. Just A Rather Very Intelligent System.');
+  if (/\bhora\b/.test(f)) return hablar('Son las '+new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}));
+  if (/fecha|que dia/.test(f)) return hablar('Hoy es '+new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'}));
+  if (/clima|temperatura|tiempo hace/.test(f)) {
+    if(!climaActual) return hablar('No pude conectarme con el servicio del clima.');
+    return hablar(`En Mendoza hay ${Math.round(climaActual.current.temperature_2m)} grados. La máxima de hoy es ${Math.round(climaActual.daily.temperature_2m_max[0])} y la mínima ${Math.round(climaActual.daily.temperature_2m_min[0])}.`); }
+  // --- videos de YouTube ---
+  if ((m = f.match(/(?:pone|poneme|busca|buscame|mostrame|reproduci)\s+(?:un |el )?video\s+(?:de |sobre |del |de la )?(.+?)(?:\s+en youtube)?$/))) return ponerVideo(m[1]);
+  // --- investigar en internet ---
+  if ((m = f.match(/(?:investiga|averigua|busca(?:me)? (?:info|informacion)(?: sobre| de)?|buscame (?:sobre|de)|que (?:hay de nuevo|novedades) (?:con|de|sobre)|noticias (?:de|sobre))\s+(.+)/))) return investigar(m[1]);
+  if ((m = f.match(/(?:temporizador|alarma|timer).*?(\d+)\s*(segundo|minuto|hora)/))) {
+    const n=+m[1], ms=n*{segundo:1e3,minuto:6e4,hora:36e5}[m[2]];
+    setTimeout(()=>{ hablar(`${NOMBRE_USUARIA}, terminó tu temporizador de ${n} ${m[2]}${n>1?'s':''}.`); }, ms);
+    return hablar(`Listo, temporizador de ${n} ${m[2]}${n>1?'s':''}.`); }
+  if ((m = f.match(/(?:anota|anotar|guarda|recorda)(?:me)?\s+(?:que\s+)?(.+)/))) {
+    agregarNota(m[1]); return hablar('Anotado: '+m[1]); }
+  if (/(mis notas|que anote|leer notas)/.test(f)) {
+    const notas = JSON.parse(localStorage.notas||'[]');
+    return hablar(notas.length ? 'Tus notas: '+notas.join('. ') : 'No tenés notas guardadas.'); }
+  if (/borra(r)? (las )?notas/.test(f)) { localStorage.notas='[]'; pintarNotas(); return hablar('Notas borradas.'); }
+  if ((m = f.match(/cuanto es (.+)/))) {
+    const exp = m[1].replace(/por|x/g,'*').replace(/dividido( en)?/g,'/').replace(/mas/g,'+').replace(/menos/g,'-').replace(/[^0-9+\-*/.() ]/g,'');
+    try { return hablar('Eso da '+ Function('return ('+exp+')')()); } catch(e){ return hablar('No entendí la cuenta.'); } }
+  if ((m = f.match(/(?:pone|reproduci|pon)\s+(.+?)(?:\s+en youtube)?$/))) {
+    return ponerVideo(m[1]); }
+  if ((m = f.match(/abri(?:r)?\s+(.+)/))) {
+    const clave = Object.keys(sitios).find(k=>m[1].includes(k));
+    if (clave){ hablar('Abriendo '+clave); return abrir(sitios[clave]); }
+    hablar('Buscando '+m[1]); return abrir('https://www.google.com/search?q='+encodeURIComponent(m[1])); }
+  if ((m = f.match(/(?:que es|quien es|quien fue|contame sobre)\s+(.+)/))) return wikipedia(m[1]);
+  if ((m = f.match(/^busca(?:r)?\s+(.+)/))) { hablar('Buscando '+m[1]); return abrir('https://www.google.com/search?q='+encodeURIComponent(m[1])); }
+  if (/chiste/.test(f)) return hablar(chistes[Math.floor(Math.random()*chistes.length)]);
+  if (/gracias/.test(f)) return hablar('Para eso estoy.');
+  if (/(apagate|descansa|chau|desactivate)/.test(f)) { hablar('Entrando en modo de espera.'); return detener(); }
+  if (localStorage.clave) { const r = await gemini(frase); if (r) return hablar(r); }
+  hablar('Todavía no sé hacer eso. ¿Querés que lo busque en Google?'); pendienteBuscar = frase;
+}
+let pendienteBuscar = null;
+
+function saludo(){ const h=new Date().getHours();
+  return (h<12?'Buen día':h<20?'Buenas tardes':'Buenas noches')+`, ${NOMBRE_USUARIA}. ¿En qué te ayudo?`; }
+
+async function wikipedia(tema){
+  try{ const r = await fetch('https://es.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(tema.trim()));
+    if(!r.ok) throw 0; const d = await r.json();
+    hablar(d.extract.split('. ').slice(0,2).join('. ')+'.');
+  }catch(e){ hablar('No encontré información sobre '+tema+'.'); } }
+
+
+/* ========= PESTAÑAS ========= */
+function mostrarTab(id){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.t===id));
+  document.querySelectorAll('.vista').forEach(v=>v.classList.toggle('on', v.id==='v-'+id));
+  document.body.classList.toggle('otra', id!=='inicio');
+  if (id==='dolar') cargarDolar(); if (id==='sistema2') pintarSistema();
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>mostrarTab(b.dataset.t));
+
+/* tareas */
+const tareas = () => JSON.parse(localStorage.tareas||'[]');
+function guardarTareas(t){ localStorage.tareas = JSON.stringify(t); pintarTareas(); }
+function agregarTarea(txt){ if(!txt.trim()) return; const t=tareas(); t.push({texto:txt.trim(),hecha:false}); guardarTareas(t); }
+function pintarTareas(){ const t=tareas();
+  listaTareas.innerHTML = t.length ? '' : '<p>Sin tareas. Decí "Jarvis, agregá tarea estudiar".</p>';
+  t.forEach((x,i)=>{ const d=document.createElement('div'); d.className='item'+(x.hecha?' hecha':'');
+    d.innerHTML=`<span style="cursor:pointer">${x.hecha?'☑':'☐'} ${x.texto}</span><b>✕</b>`;
+    d.querySelector('span').onclick=()=>{ const a=tareas(); a[i].hecha=!a[i].hecha; guardarTareas(a); };
+    d.querySelector('b').onclick=()=>{ const a=tareas(); a.splice(i,1); guardarTareas(a); };
+    listaTareas.appendChild(d); }); }
+inTarea.onkeydown = e => { if(e.key==='Enter'){ agregarTarea(inTarea.value); inTarea.value=''; } };
+
+/* notas */
+function agregarNota(txt){ if(!txt.trim()) return; const n=JSON.parse(localStorage.notas||'[]'); n.push(txt.trim()); localStorage.notas=JSON.stringify(n); pintarNotas(); }
+function pintarNotas(){ const n=JSON.parse(localStorage.notas||'[]');
+  listaNotas.innerHTML = n.length ? '' : '<p>Sin notas. Decí "Jarvis, anotá comprar pan".</p>';
+  n.forEach((x,i)=>{ const d=document.createElement('div'); d.className='item'; d.innerHTML=`<span>• ${x}</span><b>✕</b>`;
+    d.querySelector('b').onclick=()=>{ const a=JSON.parse(localStorage.notas||'[]'); a.splice(i,1); localStorage.notas=JSON.stringify(a); pintarNotas(); };
+    listaNotas.appendChild(d); }); }
+inNota.onkeydown = e => { if(e.key==='Enter'){ agregarNota(inNota.value); inNota.value=''; } };
+
+/* pronóstico */
+function descClima(c){ if(c===0) return 'despejado'; if(c<=3) return 'algo nublado'; if(c<=48) return 'con niebla';
+  if(c<=67) return 'con lluvia'; if(c<=77) return 'con nieve'; if(c<=82) return 'con chaparrones'; return 'con tormentas'; }
+function iconoClima(c){ return c===0?'☀️':c<=3?'⛅':c<=48?'🌫️':c<=67?'🌧️':c<=77?'❄️':c<=82?'🌦️':'⛈️'; }
+function pintarPronostico(){ if(!climaActual || !climaActual.daily) return; const d=climaActual.daily;
+  grillaClima.innerHTML = d.time.map((t,i)=>`<div class="tarjeta">${new Date(t+'T12:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric'})}
+    <div class="grande">${iconoClima(d.weather_code[i])}</div>${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°
+    <br><small>💧 ${d.precipitation_probability_max[i]}%</small></div>`).join(''); }
+
+/* dólar (dolarapi.com, sin clave) */
+async function cargarDolar(){
+  try{ const r = await fetch('https://dolarapi.com/v1/dolares'); const d = await r.json();
+    grillaDolar.innerHTML = d.map(x=>`<div class="tarjeta">${x.nombre}<div class="grande">$${Math.round(x.venta)}</div><small>Compra $${Math.round(x.compra)}</small></div>`).join('');
+    return d; }catch(e){ grillaDolar.textContent='No pude conectarme.'; return null; } }
+
+/* accesos */
+grillaAccesos.innerHTML = Object.entries(sitios).map(([k,u])=>`<div class="tarjeta" style="cursor:pointer" onclick="abrir('${u}')">${k.toUpperCase()}</div>`).join('');
+
+/* sistema */
+async function pintarSistema(){
+  let bat = 'No disponible';
+  if (navigator.getBattery){ const b = await navigator.getBattery(); bat = Math.round(b.level*100)+'%'+(b.charging?' ⚡':''); }
+  const tarj = [['Batería',bat],['Conexión',navigator.onLine?'En línea':'Sin internet'],['Pantalla',screen.width+'×'+screen.height],
+    ['Núcleos',navigator.hardwareConcurrency||'?'],['Idioma',navigator.language],['Tareas',tareas().filter(t=>!t.hecha).length+' pendientes']];
+  grillaSistema.innerHTML = tarj.map(([a,b])=>`<div class="tarjeta">${a}<div class="grande" style="font-size:16px">${b}</div></div>`).join(''); }
+
+/* ayuda */
+const ayuda = ['Jarvis, hola','Jarvis, qué hora es','Jarvis, cómo está el clima','Jarvis, qué tiempo hace mañana',
+  'Jarvis, a cuánto está el dólar','Jarvis, agregá tarea estudiar','Jarvis, mis tareas','Jarvis, anotá comprar pan','Jarvis, mis notas',
+  'Jarvis, poné un temporizador de 5 minutos','Jarvis, cuánto es 25 por 4','Jarvis, poné Taylor Swift','Jarvis, abrí Spotify',
+  'Jarvis, qué es un agujero negro','Jarvis, buscá recetas de pizza','Jarvis, cómo llego a Plaza Independencia',
+  'Jarvis, traducí hola amigo al inglés','Jarvis, cuánta batería tengo','Jarvis, tirá un dado','Jarvis, cara o cruz',
+  '👏👏 (dos aplausos): enciende y pone la canción','Jarvis, pará la música','Jarvis, poné mi canción','Jarvis, qué ves','Jarvis, qué tengo en la mano','Jarvis, cómo me veo','Jarvis, motivame','Jarvis, contame un chiste','Jarvis, mostrame las tareas','Jarvis, apagate'];
+ayuda.splice(10,0,'Jarvis, poné una alarma a las 7 y media','Jarvis, qué alarmas tengo','Jarvis, apagá la alarma','Jarvis, poné un video de cómo hacer slime','Jarvis, investigá las noticias de Mendoza hoy','Jarvis, averiguá cuándo sale el próximo iPhone');
+listaAyuda.innerHTML = ayuda.map(a=>`<div class="item"><span>“${a}”</span></div>`).join('');
+
+const frases = ['Cada experto alguna vez fue principiante.','Hecho es mejor que perfecto.',
+  'Tony Stark armó su primer traje en una cueva con una caja de chatarra. Vos podés con esto.',
+  'La disciplina te lleva donde la motivación no llega.','Un paso por día también es avanzar.'];
+
+pintarTareas(); pintarNotas();
+
+
+/* ========= AJUSTES ========= */
+rTono.value = localStorage.tono||0.3; rVel.value = localStorage.vel||0.92; rApl.value = localStorage.apl||0.45;
+inClave.value = localStorage.clave||'';
+function pintarAjustes(){ tonoVal.textContent=rTono.value; velVal.textContent=rVel.value; aplVal.textContent=rApl.value; }
+rTono.oninput = ()=>{ localStorage.tono=rTono.value; pintarAjustes(); };
+rVel.oninput  = ()=>{ localStorage.vel=rVel.value; pintarAjustes(); };
+rApl.oninput  = ()=>{ localStorage.apl=rApl.value; pintarAjustes(); };
+selVoz.onchange = ()=>{ localStorage.voz = selVoz.value; elegirVoz(); hablar('Voz cambiada.'); };
+pintarAjustes(); elegirVoz();
+
+/* ========= CEREBRO (Gemini) ========= */
+const MODELO = 'gemini-3.8-flash';
+const PERSONALIDAD = 'Sos JARVIS, el asistente de Tony Stark, pero ahora trabajás para Victoria, que vive en Mendoza, Argentina. ' +
+  'Respondé en español rioplatense, con elegancia y un toque de humor británico, en una a tres oraciones cortas, porque tu respuesta se lee en voz alta.';
+const MODELOS = ['gemini-3.8-flash','gemini-3.6-flash','gemini-4-hydrogen','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+// Llama a Google. Si un modelo está saturado, prueba el siguiente. Devuelve {texto} o {error, tipo}
+async function llamarGemini(partes, extra){
+  extra = extra || {};
+  let ultimo = null;
+  const orden = localStorage.modeloOk ? [localStorage.modeloOk, ...MODELOS.filter(m=>m!==localStorage.modeloOk)] : MODELOS;
+  for (const modelo of orden){
+    let r = null;
+    for (let intento=0; intento<2 && !r; intento++){
+      const cuerpo = {contents:[{parts:partes}], generationConfig:{maxOutputTokens: extra.largo?900:300}};
+      if (!localStorage['sinPensar_'+modelo]) cuerpo.generationConfig.thinkingConfig = {thinkingBudget:0}; // responde más rápido
+      if (extra.buscar) cuerpo.tools = [{google_search:{}}];
+      try{ r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+          method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.clave},
+          body: JSON.stringify(cuerpo) });
+      }catch(e){ if (intento===0) await new Promise(ok=>setTimeout(ok,1500)); }
+    }
+    if (!r){ if (!navigator.onLine) return {error:'sin internet', tipo:'red'}; ultimo={message:'no respondió'}; continue; }
+    try{
+      let d; try{ d = await r.json(); }catch(e){ ultimo={message:'respuesta rara ('+r.status+')'}; continue; }
+      if (!d.error && !(d.candidates&&d.candidates[0]&&d.candidates[0].content)){ ultimo={message:'respuesta vacía'}; continue; }
+      if (!d.error){ localStorage.modeloOk = modelo;
+        return {texto: d.candidates[0].content.parts.map(p=>p.text||'').join(' ').replace(/[*#_]/g,'').trim()}; }
+      ultimo = d.error;
+      if (/thinking|budget/i.test(d.error.message) && !localStorage['sinPensar_'+modelo]) { localStorage['sinPensar_'+modelo]='1'; return llamarGemini(partes, extra); }
+      if (/API key|API_KEY|PERMISSION_DENIED|UNAUTHENTICATED/i.test(d.error.message+' '+d.error.status)) return {error:d.error.message, tipo:'clave'};
+      // saturado, límite o modelo inexistente: probar el siguiente
+    }catch(e){ ultimo={message:String(e)}; }
+  }
+  return {error: ultimo ? ultimo.message : 'desconocido', tipo:'saturado'};
+}
+async function gemini(texto, imagenBase64, extra){
+  const partes = [{text: PERSONALIDAD + '\n\nPedido: ' + texto}];
+  if (imagenBase64) partes.push({inline_data:{mime_type:'image/jpeg', data:imagenBase64}});
+  estado.textContent = 'Pensando...';
+  const r = await llamarGemini(partes, extra);
+  estado.textContent = 'Escuchando... decí "Jarvis" y tu pedido';
+  if (r.texto) return r.texto;
+  log('Cerebro: '+r.error,'jv');
+  if (r.tipo==='saturado') return 'Los servidores de Google están saturados en este momento. Probá de nuevo en un ratito.';
+  if (r.tipo==='clave') return 'Mi clave no funciona. Revisala en Ajustes.';
+  return null;
+}
+
+/* ========= VISIÓN ========= */
+let camStream = null, detector = null;
+async function prenderCamara(){
+  if (camStream) return true;
+  try{ camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}}); camara.srcObject = camStream;
+    await new Promise(r=>camara.onloadedmetadata=r); return true;
+  }catch(e){ hablar('No pude encender la cámara. Revisá el permiso.'); return false; } }
+function foto(){ const c=document.createElement('canvas'); c.width=camara.videoWidth; c.height=camara.videoHeight;
+  c.getContext('2d').drawImage(camara,0,0); return c.toDataURL('image/jpeg',0.8).split(',')[1]; }
+function cargarScript(src){ return new Promise((ok,mal)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=mal; document.head.appendChild(s); }); }
+const objetosES = {person:'una persona',cell_phone:'un celular','cell phone':'un celular',cup:'una taza',bottle:'una botella',laptop:'una notebook',
+  chair:'una silla',book:'un libro',keyboard:'un teclado',mouse:'un mouse',tv:'una pantalla',dog:'un perro',cat:'un gato',remote:'un control remoto',
+  scissors:'una tijera','teddy bear':'un peluche',clock:'un reloj',couch:'un sillón',bed:'una cama',backpack:'una mochila',handbag:'una cartera',
+  banana:'una banana',apple:'una manzana',bowl:'un bowl','potted plant':'una planta','dining table':'una mesa',toothbrush:'un cepillo de dientes'};
+async function preguntarVision(pregunta){
+  if (!pregunta || !pregunta.trim()) pregunta = '¿Qué ves?';
+  mostrarTab('vision');
+  if (!(await prenderCamara())) return;
+  await new Promise(r=>setTimeout(r,400));
+  const img = foto();
+  visionTxt.textContent = 'Analizando...';
+  if (localStorage.clave){
+    const r = await gemini('Estás viendo a través de la cámara de Victoria. ' + pregunta, img);
+    visionTxt.textContent = r || 'No pude analizar la imagen.'; return hablar(r || 'No pude analizar la imagen.');
+  }
+  // sin clave: detección básica de objetos, gratis y en tu compu
+  try{
+    if (!detector){ hablar('Cargando mis sensores visuales.');
+      await cargarScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+      await cargarScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+      detector = await cocoSsd.load(); }
+    const objs = await detector.detect(camara);
+    const nombres = [...new Set(objs.filter(o=>o.score>0.5).map(o=>objetosES[o.class]||o.class))];
+    const txt = nombres.length ? 'Veo ' + nombres.join(', ') + '. Para preguntas más detalladas, cargá tu clave de Gemini en Ajustes.' : 'No reconozco nada claro. Para ver mejor, cargá tu clave de Gemini en Ajustes.';
+    visionTxt.textContent = txt; hablar(txt);
+  }catch(e){ hablar('No pude cargar la visión. Revisá tu conexión.'); }
+}
+inVision.onkeydown = e => { if(e.key==='Enter') preguntarVision(inVision.value); };
+
+
+
+/* ========= VIDEOS E INVESTIGACIÓN (Gemini + Google) ========= */
+async function ponerVideo(tema){
+  if (!localStorage.clave){ hablar('Buscando '+tema+' en YouTube.'); return abrir('https://www.youtube.com/results?search_query='+encodeURIComponent(tema)); }
+  hablar('Buscando un video de '+tema+'.');
+  const r = await llamarGemini([{text:'Buscá en Google un video de YouTube que sea lo mejor para: "'+tema+'". Respondé SOLO con el link completo de YouTube (https://www.youtube.com/watch?v=...), nada más.'}], {buscar:true});
+  const id = r.texto && (r.texto.match(/(?:watch\?v=|youtu\.be\/|shorts\/)([\w-]{11})/)||[])[1];
+  if (id) return abrir('https://www.youtube.com/watch?v='+id+'&autoplay=1');
+  abrir('https://www.youtube.com/results?search_query='+encodeURIComponent(tema));
+}
+async function investigar(tema){
+  if (!localStorage.clave){ hablar('Buscando '+tema); return abrir('https://www.google.com/search?q='+encodeURIComponent(tema)); }
+  hablar('Investigando '+tema+'. Dame unos segundos.');
+  const t = await gemini('Investigá en internet y contame lo más importante y actual sobre: '+tema+'. Hacelo en 3 a 5 oraciones claras, sin listas ni links.', null, {buscar:true, largo:true});
+  if (t) hablar(t); else abrir('https://www.google.com/search?q='+encodeURIComponent(tema));
+}
+
+/* ========= ALARMAS ========= */
+const alarmas = () => JSON.parse(localStorage.alarmas||'[]');
+function leerHora(f){
+  const m = f.match(/(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?(?:\s*(?:hs|horas))?(\s*y media|\s*y cuarto|\s*menos cuarto)?(\s*de la (?:tarde|noche)|\s*pm)?/);
+  if (!m) return null; let h=+m[1], mi=m[2]?+m[2]:0;
+  if (m[3]&&/media/.test(m[3])) mi=30; if (m[3]&&/y cuarto/.test(m[3])) mi=15; if (m[3]&&/menos/.test(m[3])){ h--; mi=45; }
+  if (m[4] && h<12) h+=12; if (h>23||mi>59) return null;
+  return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0'); }
+function agregarAlarma(h){ const a=alarmas().filter(x=>x.hora!==h); a.push({hora:h}); a.sort((x,y)=>x.hora<y.hora?-1:1); localStorage.alarmas=JSON.stringify(a); pintarAlarmas(); }
+function pintarAlarmas(){ const el=document.getElementById('listaAlarmas'); if(!el) return; const a=alarmas();
+  el.innerHTML = a.length ? '' : '<p>Sin alarmas. Decí "Jarvis, poné una alarma a las 7 y media".</p>';
+  a.forEach((x,i)=>{ const d=document.createElement('div'); d.className='item';
+    d.innerHTML=`<span>⏰ ${x.hora}</span><button class="btn">Borrar</button>`;
+    d.querySelector('button').onclick=()=>{ const b=alarmas(); b.splice(i,1); localStorage.alarmas=JSON.stringify(b); pintarAlarmas(); };
+    el.appendChild(d); }); }
+let alarmaSonando = null, ultimaAlarma = '';
+function sonarAlarma(h){
+  ac = ac || new AudioContext(); if (ac.state==='suspended') ac.resume();
+  let n = 0; alarmaSonando = setInterval(()=>{
+    for (const t of [0,0.25]){ const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=880; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.3, ac.currentTime+t); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime+t+0.2);
+      o.start(ac.currentTime+t); o.stop(ac.currentTime+t+0.2); }
+    if (++n % 10 === 1) hablar(NOMBRE_USUARIA+', son las '+h+'. Arriba. Decí Jarvis apagá la alarma, o aplaudí dos veces.');
+    if (n > 120) pararAlarma(); }, 1000);
+  log('⏰ Alarma '+h,'jv'); }
+function pararAlarma(){ clearInterval(alarmaSonando); alarmaSonando = null; }
+setInterval(()=>{ const d = new Date(), min = d.getHours()*60+d.getMinutes(), hoy = d.toDateString();
+  for (const x of alarmas()){ const [h,mi]=x.hora.split(':').map(Number), am=h*60+mi, clave=hoy+' '+x.hora;
+    // suena aunque la pestaña esté en segundo plano (Chrome la revisa más lento)
+    if (min>=am && min-am<3 && localStorage.ultimaAlarma!==clave){ localStorage.ultimaAlarma=clave; if(!alarmaSonando) sonarAlarma(x.hora); } } }, 5000);
+
+/* ========= OÍDO (reconocimiento de voz) ========= */
+const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+let oido = null, despiertaHasta = 0, ultimoErrorOido = '';
+const ALIAS = ['jarvis','yarvis','jarbis','harvis','jervis','charlie','yervis','garvis','jarvi','yarbis'];
+function quitarClave(t){ const f = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  for (const a of ALIAS){ const i = f.indexOf(a); if (i>=0) return {tenia:true, resto:t.slice(i+a.length).replace(/^[\s,.:!?¿¡]+/,'').trim()}; }
+  return {tenia:false, resto:t.trim()}; }
+function crearOido(){
+  if (!Reco){ diag('Oído','este navegador no tiene reconocimiento de voz'); return null; }
+  const r = new Reco(); r.lang='es-AR'; r.continuous=true; r.interimResults=false;
+  r.onstart = ()=>{ diag('Oído','activo, escuchando'); ultimoErrorOido=''; };
+  r.onresult = e => {
+    const t = e.results[e.results.length-1][0].transcript.trim(); if (!t || hablando) return;
+    if (respuesta.textContent && respuesta.textContent.toLowerCase().includes(t.toLowerCase().slice(0,20))) return; // es mi propia voz
+    const q = quitarClave(t); const ahora = Date.now();
+    if (q.tenia || ahora < despiertaHasta){
+      log(t,'yo'); despiertaHasta = ahora + 10000;
+      if (q.tenia && !q.resto) return hablar('¿Sí, '+NOMBRE_USUARIA+'?');
+      responder(q.tenia ? q.resto : t);
+    } else { estado.textContent = 'Escuché: "'+t+'" (decí Jarvis primero)'; }
+  };
+  r.onerror = e => { ultimoErrorOido = e.error;
+    if (e.error==='not-allowed' || e.error==='service-not-allowed'){ activo=false; diag('Oído','bloqueado: permití el micrófono'); estado.textContent='Chrome no me deja escuchar. Tocá el candado de la barra y permití el micrófono.'; }
+    else if (e.error==='network') diag('Oído','sin internet (el reconocimiento usa los servidores de Google)');
+    else if (e.error!=='no-speech' && e.error!=='aborted') diag('Oído','error: '+e.error); };
+  r.onend = () => { if (activo) setTimeout(()=>{ try{ r.start(); }catch(e){} }, ultimoErrorOido==='network'?2000:300);
+    else diag('Oído','apagado'); };
+  return r;
+}
+function iniciar(saludar){
+  if (!oido) oido = crearOido();
+  activo = true; modo.textContent = 'MODO: ACTIVO';
+  estado.textContent = 'Escuchando... decí "Jarvis" y tu pedido';
+  despiertaHasta = Date.now() + 10000;
+  if (oido){ try{ oido.start(); }catch(e){} }
+  if (saludar){ hablar('Sistemas en línea. A sus órdenes, '+NOMBRE_USUARIA+'.'); tocarCancion(); }
+}
+
+/* ========= MÚSICA (YouTube) ========= */
+const CANCION = 'xMaE6toi4mk'; // The Clash - Should I Stay or Should I Go
+let yt = null, ytListo = null;
+function cargarYT(){ if (ytListo) return ytListo;
+  ytListo = new Promise(ok=>{ window.onYouTubeIframeAPIReady = ok; cargarScript('https://www.youtube.com/iframe_api'); })
+    .then(()=>new Promise(ok=>{ yt = new YT.Player('ytPlayer',{width:240,height:135,videoId:CANCION,
+      playerVars:{autoplay:0,controls:1,playsinline:1}, events:{onReady:ok,
+      onError:()=>{ musica.classList.remove('on'); abrir('https://www.youtube.com/watch?v='+CANCION); }}}); }));
+  return ytListo; }
+const mp3 = new Audio('cancion.mp3'); let mp3Ok = null; // si ponés cancion.mp3 en la misma carpeta, la usa
+mp3.addEventListener('canplaythrough', ()=>mp3Ok=true, {once:true}); mp3.addEventListener('error', ()=>mp3Ok=false, {once:true}); mp3.load();
+let pestanaMusica = null;
+async function tocarCancion(){
+  if (mp3Ok !== false) { try { mp3.currentTime = 0; mp3.volume = 0.8; await mp3.play(); log('🎵 Should I Stay or Should I Go','jv'); return; } catch(e){} }
+  if (location.protocol === 'file:') {   // YouTube no deja incorporar videos en archivos locales (error 153)
+    pestanaMusica = window.open('https://www.youtube.com/watch?v='+CANCION+'&autoplay=1','jarvisMusica');
+    if (!pestanaMusica) hablar('Chrome bloqueó la pestaña de la canción. Tocá el ícono de ventana bloqueada en la barra de direcciones y elegí permitir siempre.');
+    else log('🎵 Abrí la canción en otra pestaña','jv');
+    return; }
+  try{ await cargarYT(); musica.classList.add('on'); yt.seekTo(0); yt.setVolume(80); yt.playVideo(); }
+  catch(e){ abrir('https://www.youtube.com/watch?v='+CANCION); } }
+function pararMusica(){ mp3.pause(); if (yt && yt.pauseVideo) yt.pauseVideo(); musica.classList.remove('on');
+  if (pestanaMusica && !pestanaMusica.closed) { pestanaMusica.close(); pestanaMusica = null; } }
+function musicaSonando(){ return !mp3.paused || (yt && yt.getPlayerState && yt.getPlayerState()===1) || (pestanaMusica && !pestanaMusica.closed); }
+
+/* ========= MICRÓFONO + DOBLE APLAUSO ========= */
+let micStream = null, ac = null, ultimoAplauso = 0, ultimoDisparo = 0;
+async function encenderMic(){
+  if (micStream) return true;
+  try{ micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); }
+  catch(e){ estado.textContent='Necesito permiso para usar el micrófono.'; diag('Micrófono','bloqueado ('+e.name+')'); return false; }
+  diag('Micrófono','ok');
+  ac = ac || new AudioContext(); if (ac.state==='suspended') await ac.resume();
+  const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(micStream).connect(an);
+  const frec = new Uint8Array(an.frequencyBinCount), onda = new Float32Array(an.fftSize);
+  let base = 0.02;
+  (function medir(){
+    an.getByteFrequencyData(frec); nivelAudio = frec.reduce((a,b)=>a+b,0)/frec.length/128;
+    bMic.style.width = Math.min(100,nivelAudio*150)+'%';
+    an.getFloatTimeDomainData(onda);
+    let pico = 0; for (const x of onda) pico = Math.max(pico, Math.abs(x));
+    const ahora = performance.now(), umbral = +(localStorage.apl||0.45);
+    // un aplauso = golpe fuerte y repentino comparado con el ruido de fondo
+    if (pico > umbral && pico > base*4 && !hablando && ahora - ultimoAplauso > 150) {
+      const entre = ahora - ultimoAplauso; ultimoAplauso = ahora;
+      if (entre > 180 && entre < 900 && ahora - ultimoDisparo > 3000) { ultimoDisparo = ahora; dobleAplauso(); }
+    }
+    base = base*0.95 + pico*0.05;
+    requestAnimationFrame(medir); })();
+  return true;
+}
+function dobleAplauso(){
+  log('👏👏','yo');
+  if (alarmaSonando) { pararAlarma(); return hablar('Alarma apagada.'); }
+  if (!activo) iniciar(true);
+  else if (musicaSonando()) pararMusica();
+  else tocarCancion();
+}
+
+/* pantalla de encendido: los navegadores exigen un toque antes de usar sonido */
+async function arrancarSistemas(){
+  encender.remove();
+  if (window.top!==window.self) return;
+  if (await encenderMic()) { log('Sistemas en línea. Decí "Jarvis" y tu pedido, o aplaudí dos veces para la canción.','jv'); iniciar(false); }
+}
+encender.onclick = arrancarSistemas;
+
+
+pintarAlarmas();
+/* ========= DIAGNÓSTICO ========= */
+const diagEstado = { Navegador:'?', Micrófono:'sin encender', Oído:'apagado', Cerebro: localStorage.clave?'sin probar':'sin clave' };
+function diag(k,v){ diagEstado[k]=v; window.diag && (document.getElementById('diag').innerHTML =
+  Object.entries(diagEstado).map(([a,b])=>`<div>${/ok|activo|conectado/i.test(b)?'🟢':/sin|apagado|\?/.test(b)?'⚪':'🔴'} ${a}: ${b}</div>`).join('')); }
+const esChrome = !!window.chrome && !/Edg\//.test(navigator.userAgent);
+diag('Navegador', window.top!==window.self ? 'dentro de otra app (descargalo)' : esChrome ? 'Chrome ok' : 'no es Chrome');
+if (window.top!==window.self) encender.innerHTML = '⚠️ Estás viendo JARVIS dentro de otra app<small>Así no tiene micrófono. Descargá el archivo y abrilo con doble clic en Google Chrome.</small>';
+function enviarChat(){ const t = inChat.value.trim(); if(!t) return; inChat.value=''; log(t,'yo'); responder(t); }
+inChat.onkeydown = e => { if(e.key==='Enter') enviarChat(); };
+diag('Oído','apagado'); probarCerebro();
+async function probarCerebro(){
+  if(!localStorage.clave) return diag('Cerebro','sin clave');
+  diag('Cerebro','probando...');
+  const r = await llamarGemini([{text:'Decí solo: ok'}]);
+  if (r.texto){ diag('Cerebro','conectado ('+localStorage.modeloOk+')'); return true; }
+  if (r.tipo==='clave'){ diag('Cerebro','clave inválida'); hablar('La clave no funciona. Fijate de copiarla completa.'); return false; }
+  if (r.tipo==='saturado'){ diag('Cerebro','clave ok, Google saturado'); hablar('La clave está bien, pero los servidores de Google están saturados. Probá en un rato.'); return false; }
+  diag('Cerebro','sin internet'); return false; }
+function detener(){ activo=false; modo.textContent='MODO: EN ESPERA'; estado.textContent='En espera. Aplaudí dos veces o tocá el núcleo'; if(oido) oido.stop(); }
+
+boton.onclick = () => activo ? detener() : iniciar(false);
+try{ const prueba = new AudioContext(); if (prueba.state==='running'){ ac = prueba; arrancarSistemas(); } else prueba.close(); }catch(e){}
+
+</script>
+</body>
+</html>
