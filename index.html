@@ -215,7 +215,7 @@ const VOCES_HOMBRE=/diego|jorge|juan|carlos|pablo|enrique|raul|alvaro|tomas|eddy
 const VOCES_MUJER=/monica|m\u00f3nica|paulina|marisol|angelica|isabela|francisca|soledad|sandy|shelley|flo|grandma|abuela|female|mujer|helena|laura|elvira|dalia/i;
 function puntajeVoz(x){ let p=0; const n=x.name.toLowerCase();
   if (VOCES_HOMBRE.test(n)) p+=100; if (VOCES_MUJER.test(n)) p-=100;
-  if (/diego/.test(n)) p+=30; else if (/jorge|juan|carlos/.test(n)) p+=20;   // Diego = Argentina
+  if (/carlos/.test(n)) p+=40; else if (/diego/.test(n)) p+=30; else if (/jorge|juan/.test(n)) p+=20;   // Carlos = la favorita de Victoria
   if (/premium|mejorada|enhanced|calidad/.test(n)) p+=15;
   if (x.lang==='es-AR') p+=10; else if (/es-(MX|US|419|CO)/.test(x.lang)) p+=5;
   return p; }
